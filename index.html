@@ -63,13 +63,17 @@ label.s{display:flex;align-items:center;justify-content:space-between;gap:8px;pa
 .bd.g{border:2px solid var(--ok);color:var(--ok);font-weight:600}.bd.l{opacity:.55}
 .chip{padding:6px 10px;min-height:36px}
 .tdisp{font-size:40px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:6px 0}
+#mt{grid-template-columns:repeat(4,1fr)}#mt button{padding:8px 2px;font-size:14px}
+.cs{display:inline-block;width:24px;height:24px;margin:2px;border-radius:5px;background:var(--bg);border:1px solid var(--bd);font-size:10px;line-height:22px;text-align:center;color:var(--mu)}
+.cs.g{background:var(--ok);border-color:var(--ok);color:var(--on)}.cs.r{background:var(--no);border-color:var(--no);color:#fff}.cs.t{outline:2px solid var(--ac)}
 </style>
 </head>
 <body>
 <main>
 <h1>Kunlik ishlarim</h1>
-<div class="tabs">
+<div class="tabs" id="mt">
   <button data-tab="today" class="on">Bugun</button>
+  <button data-tab="ch">Challenge</button>
   <button data-tab="stats">Statistika</button>
   <button data-tab="set">Sozlamalar</button>
 </div>
@@ -86,7 +90,7 @@ label.s{display:flex;align-items:center;justify-content:space-between;gap:8px;pa
     <div id="list" style="margin-top:8px"></div>
     <div class="row" style="margin-top:8px;justify-content:flex-start">
       <button id="copy">Kechagi ishlarni olish</button>
-      <button id="today">Bugunga qaytish</button>
+      <button id="today">Bugunga qaytish</button><button id="mv">Bajarilmaganlarni ertaga ko‘chirish</button><button id="shd">📤 Natijani ulashish</button><span class="mu" id="mvmsg"></span>
     </div>
   </div>
   <div class="card">
@@ -106,6 +110,18 @@ label.s{display:flex;align-items:center;justify-content:space-between;gap:8px;pa
     </div>
     <p class="mu" id="tmsg" style="text-align:center;margin:8px 0 0"></p>
   </div>
+</section>
+
+<section id="t-ch" class="hide">
+  <div class="card">
+    <h3>Yangi challenge</h3>
+    <div class="add" style="margin-top:0"><input id="chn" placeholder="Masalan: Har kuni kitob oʻqish" maxlength="60"></div>
+    <div class="row" style="margin-top:10px;justify-content:flex-start"><button data-cd="5">5 kun</button><button data-cd="40">40 kun</button><button data-cd="60">60 kun</button><input id="chd" type="number" min="2" max="365" value="40" style="flex:none;width:90px" aria-label="Kun soni"></div>
+    <div class="add"><select id="chr"><option value="s">Qattiq: 1 kun oʻtkazsangiz, qaytadan</option><option value="f">Yumshoq: taxminan 10% kun oʻtkazish mumkin</option></select></div>
+    <div class="add"><select id="chc" aria-label="Kategoriya"></select><input id="chs" type="date" aria-label="Boshlanish sanasi" style="min-height:40px"></div>
+    <div class="add"><button class="p" id="chadd">Challenge boshlash</button></div>
+  </div>
+  <div id="chlist"></div>
 </section>
 
 <section id="t-stats" class="hide">
@@ -165,6 +181,7 @@ label.s{display:flex;align-items:center;justify-content:space-between;gap:8px;pa
     <p class="mu" id="bmsg"></p>
   </div>
   <div class="card"><h3>Ulashish</h3><p class="mu" style="margin-top:0">Ilovani doʻstlaringizga yuboring. Har kim oʻz maʼlumotini oʻz qurilmasida saqlaydi.</p><a id="tg" href="#" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:10px;background:var(--ac);color:var(--on);text-decoration:none;font-weight:600">Telegramda ulashish</a></div>
+  <div class="card"><h3>Maxfiylik</h3><p class="mu" style="margin:0">Sayt anonim kirish statistikasini yigʻishi mumkin (necha kishi kirgani, qaysi vaqtda). Ishlaringiz, ismingiz va natijalaringiz hech qayerga yuborilmaydi, ular faqat sizning qurilmangizda saqlanadi.</p></div>
   <div class="card"><h3>Maʼlumotlarni tozalash</h3><button id="reset">Hammasini oʻchirish</button></div>
 </section>
 </main>
@@ -172,7 +189,7 @@ label.s{display:flex;align-items:center;justify-content:space-between;gap:8px;pa
 <script>
 var KEY="kunlik-ishlar-v1";
 var DC=[{id:"h",n:"Sogʻliq",col:"#16a34a"},{id:"o",n:"Oʻqish",col:"#2563eb"},{id:"w",n:"Ish",col:"#ea580c"},{id:"x",n:"Boshqa",col:"#6b7280"}];
-function fresh(){return{days:{},set:{theme:"auto",goal:50,wgoal:5,auto:true,tpl:[],cats:JSON.parse(JSON.stringify(DC))},seeded:{}}}
+function fresh(){return{days:{},set:{theme:"auto",goal:50,wgoal:5,auto:true,tpl:[],cats:JSON.parse(JSON.stringify(DC))},seeded:{},ch:[]}}
 var data=fresh(),cur,editing=-1,per="d",armed=false,wo=0,tdays=[0,1,2,3,4,5,6],hm={y:0,m:0};
 function ymd(d){var m=d.getMonth()+1,k=d.getDate();return d.getFullYear()+"-"+(m<10?"0":"")+m+"-"+(k<10?"0":"")+k}
 var TODAY=ymd(new Date());cur=TODAY;hm.y=new Date().getFullYear();hm.m=new Date().getMonth();
@@ -184,8 +201,8 @@ function pad(n){return(n<10?"0":"")+n}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}}
 function norm(){var s=data.set;if(!s.cats||!s.cats.length)s.cats=JSON.parse(JSON.stringify(DC));
   s.tpl=(s.tpl||[]).map(function(t){return typeof t==="string"?{t:t,c:"x",w:1,tm:"",d:[0,1,2,3,4,5,6]}:t});
-  if(!s.wgoal)s.wgoal=5;if(!s.goal)s.goal=50;if(!s.theme)s.theme="auto";if(!data.seeded)data.seeded={};if(!data.days)data.days={}}
-function merge(p){if(!p||!p.days)return false;data.days=p.days;if(p.set)for(var k in p.set)data.set[k]=p.set[k];data.seeded=p.seeded||{};norm();return true}
+  if(!s.wgoal)s.wgoal=5;if(!s.goal)s.goal=50;if(!s.theme)s.theme="auto";if(!data.seeded)data.seeded={};if(!data.ch)data.ch=[];if(!data.days)data.days={}}
+function merge(p){if(!p||!p.days)return false;data.days=p.days;if(p.set)for(var k in p.set)data.set[k]=p.set[k];data.seeded=p.seeded||{};data.ch=p.ch||[];norm();return true}
 try{var r=localStorage.getItem(KEY);if(r)merge(JSON.parse(r))}catch(e){}
 norm();
 
@@ -197,7 +214,7 @@ var WO=[[1,"Oddiy (1)"],[2,"Muhim (2)"],[3,"Juda muhim (3)"]],TS=[["","Vaqtsiz"]
 function cat(id){for(var i=0;i<data.set.cats.length;i++)if(data.set.cats[i].id===id)return data.set.cats[i];return{id:"x",n:"Boshqa",col:"#6b7280"}}
 function opts(l,sel){return l.map(function(o){return'<option value="'+o[0]+'"'+(String(o[0])===String(sel)?" selected":"")+">"+esc(o[1])+"</option>"}).join("")}
 function catOpts(sel){return opts(data.set.cats.map(function(c){return[c.id,c.n]}),sel)}
-function fillSel(){$("ac").innerHTML=catOpts();$("tc").innerHTML=catOpts();$("aw").innerHTML=opts(WO,1);$("tw").innerHTML=opts(WO,1);$("at").innerHTML=opts(TS,"");$("tt").innerHTML=opts(TS,"")}
+function fillSel(){$("ac").innerHTML=catOpts();$("tc").innerHTML=catOpts();$("aw").innerHTML=opts(WO,1);$("tw").innerHTML=opts(WO,1);$("at").innerHTML=opts(TS,"");$("tt").innerHTML=opts(TS,"");$("chc").innerHTML=catOpts()}
 
 function dayStat(d){var ok=0,n=0;(data.days[d]||[]).forEach(function(x){var w=x.w||1;n+=w;if(x.s===1)ok+=w});return{ok:ok,n:n}}
 function pct(d){var s=dayStat(d);return s.n?Math.round(s.ok/s.n*100):null}
@@ -212,7 +229,15 @@ function streakInfo(){var keys=Object.keys(data.days).sort(),g=data.set.goal,bes
     var pt=pct(TODAY);if(pt!==null&&pt>=g){run++;if(run>best)best=run}}
   return{cur:run,best:best}}
 
-function seed(day){
+function tStreak(txt,day){var k=txt.toLowerCase(),n=0,d=day;
+  function dn2(x){return(data.days[x]||[]).some(function(t){return t.t.toLowerCase()===k&&t.s===1})}
+  if(!dn2(d))d=shift(d,-1);while(dn2(d)&&n<1000){n++;d=shift(d,-1)}return n}
+function chSeed(day){if(day>TODAY)return;var add=0;
+  data.ch.forEach(function(c){if(c.arch||day<c.start||day>shift(c.start,c.days-1)||chInfo(c).failed)return;
+    var t=data.days[day]=data.days[day]||[];if(!t.some(function(z){return z.ch===c.id})){t.push({t:c.n,s:0,c:c.c,w:c.w||2,tm:"",ch:c.id});add=1}});
+  if(add)save()}
+function seed(day){seed0(day);chSeed(day)}
+function seed0(day){
   if(day>TODAY||!data.set.auto||data.seeded[day])return;data.seeded[day]=1;
   var wd=parse(day).getDay(),t=data.days[day]=data.days[day]||[];
   data.set.tpl.forEach(function(x){if(x.d.indexOf(wd)>=0&&!t.some(function(z){return z.t===x.t}))t.push({t:x.t,s:0,c:x.c,w:x.w,tm:x.tm})});
@@ -229,10 +254,10 @@ function renderToday(){
     if(slot!==last){h+='<div class="grp">'+TM[slot]+"</div>";last=slot}
     if(editing===i){h+='<div class="task e"><div class="add" style="margin-top:0"><input id="einp" value="'+esc(t.t)+'" maxlength="80"></div><div class="add"><select id="ec">'+catOpts(t.c||"x")+'</select><select id="ew">'+opts(WO,t.w||1)+'</select><select id="et">'+opts(TS,slot)+'</select></div><div class="add"><button class="p" data-save="'+i+'">Saqlash</button><button data-cancel="1">Bekor</button></div></div>';return}
     var c=cat(t.c||"x");
-    h+='<div class="task '+(t.s===1?"y":t.s===-1?"n":"")+'"><i class="dot" style="background:'+c.col+'" title="'+esc(c.n)+'"></i><span class="tx">'+esc(t.t)+' <small class="mu">'+"★".repeat(t.w||1)+'</small></span>'+
+    h+='<div class="task '+(t.s===1?"y":t.s===-1?"n":"")+'"><i class="dot" style="background:'+c.col+'" title="'+esc(c.n)+'"></i><span class="tx">'+(t.ch?"🏆 ":"")+esc(t.t)+' <small class="mu">'+"★".repeat(t.w||1)+(tStreak(t.t,cur)>=2?" 🔥 "+tStreak(t.t,cur):"")+'</small></span>'+
     '<button class="pm '+(t.s===1?"y":"")+'" data-i="'+i+'" data-v="1" aria-label="Bajardim">+</button>'+
     '<button class="pm '+(t.s===-1?"n":"")+'" data-i="'+i+'" data-v="-1" aria-label="Bajarmadim">−</button>'+
-    '<button class="x" data-edit="'+i+'" aria-label="Tahrirlash">✎</button><button class="x" data-del="'+i+'" aria-label="Oʻchirish">✕</button></div>';
+    (t.ch?"":'<button class="x" data-edit="'+i+'" aria-label="Tahrirlash">✎</button><button class="x" data-del="'+i+'" aria-label="Oʻchirish">✕</button>')+'</div>';
   });
   $("list").innerHTML=h;var e=$("einp");if(e)e.focus();
   var pc=pct(cur);$("s1").textContent=pc===null?"—":pc+"%";
@@ -262,7 +287,7 @@ function renderStats(){
 
   var all=[];b.forEach(function(x){all=all.concat(x.days)});
   var arr=taskMap(all),h="";
-  arr.forEach(function(o){h+='<div style="margin-bottom:10px"><div class="row"><span>'+esc(o.n)+"</span><b>"+o.p+'%</b></div><div class="bar"><i style="width:'+o.p+"%;background:"+(o.p>=g?"var(--ok)":"var(--no)")+'"></i></div><small class="mu">'+o.ok+" / "+o.n2+" kun bajarilgan</small></div>"});
+  arr.forEach(function(o){h+='<div style="margin-bottom:10px"><div class="row"><span>'+esc(o.n)+"</span><b>"+o.p+'%</b></div><div class="bar"><i style="width:'+o.p+"%;background:"+(o.p>=g?"var(--ok)":"var(--no)")+'"></i></div><small class="mu">'+o.ok+" / "+o.n2+" kun bajarilgan"+(tStreak(o.n,TODAY)>0?" · 🔥 "+tStreak(o.n,TODAY)+" kun ketma-ket":"")+"</small></div>"});
   $("bytask").innerHTML=h||'<p class="mu">Ma’lumot yoʻq.</p>';
   $("bycat").innerHTML=catMap(all).map(function(o){var c=cat(o.id);return'<div style="margin-bottom:10px"><div class="row"><span><i class="dot" style="background:'+c.col+'"></i> '+esc(c.n)+"</span><b>"+o.p+'%</b></div><div class="bar"><i style="width:'+o.p+"%;background:"+c.col+'"></i></div></div>'}).join("")||'<p class="mu">Ma’lumot yoʻq.</p>';
 
@@ -329,9 +354,9 @@ function renderSet(){
 }
 function applyTheme(){var t=data.set.theme;if(t==="auto")document.documentElement.removeAttribute("data-theme");else document.documentElement.setAttribute("data-theme",t)}
 function show(tab){
-  ["today","stats","set"].forEach(function(n){$("t-"+n).classList.toggle("hide",n!==tab)});
+  ["today","ch","stats","set"].forEach(function(n){$("t-"+n).classList.toggle("hide",n!==tab)});
   document.querySelectorAll(".tabs>button[data-tab]").forEach(function(b){b.classList.toggle("on",b.dataset.tab===tab)});
-  if(tab==="today")renderToday();if(tab==="stats")renderStats();if(tab==="set")renderSet();
+  if(tab==="today")renderToday();if(tab==="stats")renderStats();if(tab==="set")renderSet();if(tab==="ch")renderCh();
 }
 function toggleOn(sel,b){document.querySelectorAll(sel).forEach(function(x){x.classList.toggle("on",x===b)})}
 document.querySelectorAll(".tabs>button[data-tab]").forEach(function(b){b.onclick=function(){show(b.dataset.tab)}});
@@ -384,8 +409,71 @@ $("tstart").onclick=function(){
   var m=Math.min(180,Math.max(1,Math.round(+$("tmin").value)||25));tEnd=Date.now()+m*60000;$("tmsg").textContent="Diqqat bilan ishlang…";this.textContent="Toʻxtatish";tick();tInt=setInterval(tick,500)};
 document.querySelectorAll("[data-m]").forEach(function(b){b.onclick=function(){$("tmin").value=b.dataset.m;if(!tInt)$("tdisp").textContent=pad(+b.dataset.m)+":00"}});
 
+function tgShare(text){var a=document.createElement("a");a.href="https://t.me/share/url?url="+encodeURIComponent(location.href)+"&text="+encodeURIComponent(text);a.target="_blank";a.rel="noopener";document.body.appendChild(a);a.click();document.body.removeChild(a)}
+$("shd").onclick=function(){var s=dayStat(cur),p=pct(cur);if(p===null){$("mvmsg").textContent="Avval ish qoʻshing.";return}
+  var d=parse(cur);tgShare("📊 "+d.getDate()+" "+oy[d.getMonth()]+": "+p+"% ("+s.ok+"/"+s.n+" ball)\n🔥 Ketma-ket yaxshi kunlar: "+streakInfo().cur+"\n#kunlik_ishlar")};
+$("mv").onclick=function(){var t=data.days[cur]||[],nx=shift(cur,1),n=0,dst=data.days[nx]=data.days[nx]||[];
+  t.forEach(function(x){if(x.s!==1&&!x.ch&&!dst.some(function(z){return z.t===x.t})){dst.push({t:x.t,s:0,c:x.c,w:x.w,tm:x.tm});n++}});
+  if(!dst.length)delete data.days[nx];save();$("mvmsg").textContent=n?n+" ta ish ertaga qoʻshildi.":"Koʻchiriladigan ish yoʻq."};
+
+var chArm="";
+function chInfo(c){var end=shift(c.start,c.days-1),ds=span(c.start,end>TODAY?TODAY:end),done=0,miss=0,last=false;
+  ds.forEach(function(d){var x=(data.days[d]||[]).filter(function(z){return z.ch===c.id})[0],s=x?x.s:0;
+    if(s===1){done++;if(d===end)last=true}else if(d<TODAY||s===-1)miss++});
+  var al=c.rule==="f"?Math.max(1,Math.round(c.days*0.1)):0,failed=miss>al;
+  return{end:end,done:done,miss:miss,al:al,failed:failed,fin:!failed&&(TODAY>end||(TODAY===end&&last))}}
+function renderCh(){
+  var h="";
+  if(!data.ch.length)h='<div class="card"><p class="mu" style="margin:0">Hozircha challenge yoʻq. Yuqorida yangisini boshlang: 5, 40 yoki 60 kun.</p></div>';
+  data.ch.slice().reverse().forEach(function(c){var f=chInfo(c),pc=Math.round(f.done/c.days*100),st,cells="";
+    for(var i=0;i<c.days;i++){var d=shift(c.start,i),x=(data.days[d]||[]).filter(function(z){return z.ch===c.id})[0],s=x?x.s:0,cl="cs";
+      if(d<=TODAY){if(s===1)cl+=" g";else if(d<TODAY||s===-1)cl+=" r"}if(d===TODAY)cl+=" t";
+      cells+='<span class="'+cl+'">'+(i+1)+"</span>"}
+    if(c.arch)st="⏹ Toʻxtatilgan";else if(f.fin)st="🏆 Yakunlandi! Tabriklaymiz";else if(f.failed)st="❌ Muvaffaqiyatsiz";else if(c.start>TODAY)st="⏳ "+c.start+" da boshlanadi";else st="🔥 Davom etmoqda";
+    h+='<div class="card"><div class="row"><b>'+esc(c.n)+'</b><span class="mu">'+c.days+" kun · "+(c.rule==="f"?"yumshoq":"qattiq")+'</span></div>'+
+    '<div class="row" style="margin-top:8px"><span>'+st+'</span><b>'+f.done+" / "+c.days+'</b></div><div class="bar"><i style="width:'+pc+'%;background:var(--ok)"></i></div>'+
+    '<p class="mu" style="margin:8px 0">Oʻtkazib yuborilgan: '+f.miss+(c.rule==="f"?" (ruxsat: "+f.al+")":"")+'</p><div>'+cells+'</div>'+
+    '<div class="row" style="margin-top:10px;justify-content:flex-start"><button data-chs="'+c.id+'">📤 Ulashish</button>'+
+    ((f.failed&&!c.arch)?'<button class="p" data-chr="'+c.id+'">Qaytadan boshlash</button>':"")+
+    '<button data-chd="'+c.id+'">'+(chArm===c.id?"Rostdan oʻchirasizmi?":"Oʻchirish")+'</button></div></div>'});
+  $("chlist").innerHTML=h}
+document.querySelectorAll("[data-cd]").forEach(function(b){b.onclick=function(){$("chd").value=b.dataset.cd}});
+$("chadd").onclick=function(){var n=$("chn").value.trim(),dd=Math.min(365,Math.max(2,Math.round(+$("chd").value)||0)),st=$("chs").value||TODAY;
+  if(!n)return;if(st<shift(TODAY,-365))st=TODAY;
+  data.ch.push({id:"h"+Date.now().toString(36),n:n,days:dd,start:st,rule:$("chr").value,c:$("chc").value,w:2});
+  span(st,TODAY).forEach(function(d){chSeed(d)});$("chn").value="";save();renderCh()};
+$("chlist").onclick=function(e){var b=e.target.closest("button");if(!b)return;
+  if(b.dataset.chs){var c=data.ch.filter(function(x){return x.id===b.dataset.chs})[0],f=chInfo(c);
+    tgShare("🏆 Challenge: "+c.n+"\n"+f.done+" / "+c.days+" kun ("+Math.round(f.done/c.days*100)+"%)"+(f.fin?" ✅ Yakunlandi!":"")+"\n#kunlik_ishlar");return}
+  if(b.dataset.chd){var id=b.dataset.chd;if(chArm!==id){chArm=id;renderCh();return}
+    data.ch=data.ch.filter(function(x){return x.id!==id});
+    Object.keys(data.days).forEach(function(d){data.days[d]=data.days[d].filter(function(z){return z.ch!==id});if(!data.days[d].length)delete data.days[d]});
+    chArm="";save();renderCh();return}
+  if(b.dataset.chr){var o=data.ch.filter(function(x){return x.id===b.dataset.chr})[0],od=o.days;
+    o.arch=true;o.days=Math.max(1,span(o.start,shift(TODAY,-1)).length);
+    data.days[TODAY]=(data.days[TODAY]||[]).filter(function(z){return z.ch!==o.id});if(!data.days[TODAY].length)delete data.days[TODAY];
+    data.ch.push({id:"h"+Date.now().toString(36),n:o.n,days:od,start:TODAY,rule:o.rule,c:o.c,w:o.w});
+    chSeed(TODAY);save();renderCh()}};
+
+/* ===== Anonim statistika (GoatCounter) =====
+   goatcounter.com da hisob ochgach, saytingiz nomini shu qoʻshtirnoq ichiga yozing, masalan: var GC="kunlik";
+   Boʻsh qoldirilsa, hech qanday statistika yuborilmaydi. */
+var GC="";
+(function(){
+  if(!GC)return;
+  var v=[];try{v=JSON.parse(localStorage.getItem("kunlik-visits")||"[]")}catch(e){}
+  if(v.indexOf(TODAY)<0){v.push(TODAY);if(v.length>200)v=v.slice(-200);try{localStorage.setItem("kunlik-visits",JSON.stringify(v))}catch(e){}}
+  var seg=v.length>=6?"muntazam":v.length>=2?"bazan":"bir-marta";
+  window.goatcounter={endpoint:"https://"+GC+".goatcounter.com/count"};
+  var sc=document.createElement("script");sc.async=true;sc.src="https://gc.zgo.at/count.js";
+  sc.setAttribute("data-goatcounter","https://"+GC+".goatcounter.com/count");
+  sc.onload=function(){try{if(localStorage.getItem("kunlik-gc-day")===TODAY)return;localStorage.setItem("kunlik-gc-day",TODAY);
+    window.goatcounter.count({path:"foydalanuvchi-"+seg,title:"Foydalanuvchi turi: "+seg,event:true})}catch(e){}};
+  document.head.appendChild(sc);
+})();
+
 $("tg").href="https://t.me/share/url?url="+encodeURIComponent(location.href)+"&text="+encodeURIComponent("Kunlik ishlar kuzatuvchisi");
-applyTheme();fillSel();renderToday();
+applyTheme();fillSel();$("chs").value=TODAY;renderToday();
 </script>
 </body>
 </html>
